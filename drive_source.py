@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from data_pipeline import ValidationError, read_roster
 from sheets_storage import GoogleSheetsStore, SheetsConnectionError, source_snapshot, publication_metadata
-from weekly_import import review_weekly_workbook
+from weekly_import import IMPORT_VERSION, review_weekly_workbook
 import pandas as pd
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -103,7 +103,7 @@ class DriveWorkbookStore(GoogleSheetsStore):
         # Complete source validation occurs before any write.
         file=self._single_file()
         properties,tables,roster,aliases,publication,corrections=self._tables()
-        fingerprint=digest(['partial-review-v1',file['id'],file['md5Checksum'],roster,aliases,corrections])
+        fingerprint=digest([IMPORT_VERSION,file['id'],file['md5Checksum'],roster,aliases,corrections])
         if publication.get('Source fingerprint')==fingerprint:
             return self._published(tables,roster,publication)
         content=self._request('GET',f"https://www.googleapis.com/drive/v3/files/{file['id']}",params={'alt':'media','supportsAllDrives':'true'}).content
@@ -117,7 +117,7 @@ class DriveWorkbookStore(GoogleSheetsStore):
         # Protect against a teacher replacing the file or roster during validation.
         latest=self._single_file()
         _,_,latest_roster,latest_aliases,_,latest_corrections=self._tables()
-        if digest(['partial-review-v1',latest['id'],latest['md5Checksum'],latest_roster,latest_aliases,latest_corrections])!=fingerprint:
+        if digest([IMPORT_VERSION,latest['id'],latest['md5Checksum'],latest_roster,latest_aliases,latest_corrections])!=fingerprint:
             raise ValidationError('Source identities or file changed during import. Waiting for a stable version.')
         updated_at=datetime.now(ZoneInfo('America/Panama')).isoformat()
         quiz_rows=[QUIZ_HEADERS]+[[r['number'],r['name'],r['group'],r['subject'],r['code'],r['week'],r['status']] for r in records]

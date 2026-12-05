@@ -67,6 +67,36 @@ class WeeklyImportTests(unittest.TestCase):
     def test_typos_are_never_fuzzy_matched(self):
         with self.assertRaises(ValidationError):review_weekly_workbook(workbook('Dmmo',None),ROSTER).require_valid()
 
+    def test_surname_prefixes_and_initials_in_either_order(self):
+        roster=[{'Student Number':'001','Student Name':'Alpha, Demo','Group':'G7A'},
+                {'Student Number':'002','Student Name':'Beta, Demo','Group':'G7A'}]
+        for label,number in [('Demo Alp','001'),('Alp Demo','001'),('Demo A.','001'),
+                             ('A. Demo','001'),('D. Alpha','001'),('Alpha D.','001'),
+                             ('Demo Bet','002'),('Bet Demo','002'),('Demo Beta','002'),
+                             ('Demo B. (42.5%)','002'),('Démo Álp.','001')]:
+            with self.subTest(label=label):
+                review=review_weekly_workbook(workbook(label,None),roster)
+                self.assertFalse(review.issues)
+                self.assertEqual(review.require_valid()[0]['number'],number)
+
+    def test_prefix_collisions_and_bare_given_names_stay_in_review(self):
+        roster=[{'Student Number':'001','Student Name':'Alpha, Demo','Group':'G7A'},
+                {'Student Number':'002','Student Name':'Alpine, Demo','Group':'G7A'},
+                {'Student Number':'003','Student Name':'Alpha, Different','Group':'G8'}]
+        for label in ['Demo','Demo Alp','Alp Demo','Demo A.']:
+            with self.subTest(label=label):
+                review=review_weekly_workbook(workbook(label,None),roster)
+                self.assertEqual(len(review.issues),1)
+                self.assertEqual(review.issues[0]['Candidate Numbers'],'001, 002')
+                self.assertEqual(review.publication_records(),[])
+        self.assertFalse(review_weekly_workbook(workbook('Demo Alph',None),roster).issues)
+
+    def test_prefixes_do_not_guess_typos_or_incomplete_given_names(self):
+        roster=[{'Student Number':'001','Student Name':'Alpha, Demo','Group':'G7A'}]
+        for label in ['Demo Al','Dem Alp','Demo Alh','Unknown Demo','D A']:
+            with self.subTest(label=label):
+                self.assertTrue(review_weekly_workbook(workbook(label,None),roster).issues)
+
     def test_bad_alias_cannot_assign_another_grade(self):
         alias=[{'Grade':'G8','Subject':'','Report Name':'Unknown','Student Number':'001'}]
         with self.assertRaises(ValidationError):review_weekly_workbook(workbook('Unknown'),ROSTER,alias)

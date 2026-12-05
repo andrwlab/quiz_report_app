@@ -8,6 +8,9 @@ from openpyxl import load_workbook
 
 from data_pipeline import ValidationError
 
+# Bump when identity matching changes so unchanged uploads are revalidated.
+IMPORT_VERSION = 'partial-review-v2'
+
 
 def name_key(value):
     value = ''.join(c for c in unicodedata.normalize('NFKD', str(value)) if not unicodedata.combining(c))
@@ -76,6 +79,13 @@ def student_index(roster):
             raise ValidationError('An official student name cannot be indexed.')
         first, family = given.split()[0], surname.split()[0]
         keys.update(name_key(key) for key in [given+' '+surname, given, first, surname, family, first+' '+family[0], first+' '+family])
+        # Explicit given name + surname initial/prefix, in either order.
+        # Prefixes require >=3 letters; a full given name is never abbreviated here.
+        # Every roster member contributes candidates so collisions remain unresolved.
+        for length in [1, *range(3, len(family) + 1)]:
+            prefix = family[:length]
+            keys.update(name_key(key) for key in [first+' '+prefix, prefix+' '+first])
+        keys.update(name_key(key) for key in [first[0]+' '+family, family+' '+first[0]])
         keys.add(name_key(first+' '+''.join(token[0] for token in surname.split())))
         if len(given.split()) > 1:
             keys.add(name_key(first+' '+''.join(token[0] for token in given.split()[1:])))

@@ -51,3 +51,7 @@ Run `python -m unittest discover -s tests -v`. Synthetic fixtures verify merged-
 ## Review indicator
 
 Publication metadata stores Review count, Review students (JSON Student Numbers), and Review all. The public page shows **Pending review** below the update date in #ED6D83 whenever Review count is positive. Affected students show **Data pending review** and cannot show the green up-to-date confirmation, including when all their known records are empty or filtered out. Unknown names affect the source grade conservatively; errors without a grade affect all students. Confirmed ambiguous omissions retain their candidate scope. Clean subsequent imports clear the indicator. Metadata is read by both backends and persists with the local last-good snapshot; review details stay in the private spreadsheet.
+
+## Qualified name abbreviations
+
+A complete first name paired with a surname initial or a surname prefix of at least three letters can appear in either order. Matching normalizes accents, letter case and periods; score annotations do not form part of the name. For example, a synthetic roster entry `Alpha, Demo` accepts `Demo Alp`, `Alp Demo`, `Demo A.` and `D. Alpha`. Each combination must identify exactly one student within the grade. Repeated bare first names, prefix collisions and misspellings remain in review. Import fingerprints include the parser version, so a matching-rule update revalidates an unchanged source file.

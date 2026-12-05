@@ -49,6 +49,19 @@ class DriveSourceTests(unittest.TestCase):
                 self.assertEqual(student_write['rows'][1]['values'][0]['userEnteredValue']['stringValue'],'001')
                 self.assertTrue(store.publication_time)
 
+    def test_matching_rule_upgrade_reprocesses_an_unchanged_file(self):
+        old_fingerprint=digest(['partial-review-v1',FILE['id'],FILE['md5Checksum'],ROSTER,[],[]])
+        with tempfile.TemporaryDirectory() as directory:
+            store=self.store(directory)
+            with patch.object(store,'_single_file',return_value=FILE),patch.object(store,'_tables',return_value=(PROPS,TABLES,ROSTER,[],{'Source fingerprint':old_fingerprint},[])),patch.object(store,'_request') as request,patch('drive_source.review_weekly_workbook') as review:
+                request.return_value.content=b'demo'
+                review.return_value.publication_records.return_value=[]
+                review.return_value.quiz_rows=1
+                review.return_value.review_scope.return_value=dict(review_count=0,review_students=[],review_all=False)
+                store._fetch()
+                review.assert_called_once()
+                self.assertTrue(any(c.args[0]=='POST' for c in request.call_args_list))
+
     def test_file_changed_during_import_prevents_write(self):
         with tempfile.TemporaryDirectory() as directory:
             store=self.store(directory)
